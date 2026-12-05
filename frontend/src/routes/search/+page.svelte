@@ -89,17 +89,21 @@
         <PackageCard {pkg} />
       {/each}
     </div>
-    <div class="flex justify-center">
-      <Pagination
-        total={data.total}
-        page={data.page}
-        pages={data.pages}
-        onchange={changePage}
-      />
-    </div>
   {:else if data.q || data.category}
     <div class="text-center py-16 text-[var(--color-text-muted)]">
-      <p>No packages found. Try a different query.</p>
+      <p>
+        {data.total > 0
+          ? "No packages on this page."
+          : "No packages found. Try a different query."}
+      </p>
     </div>
   {/if}
+  <div class="flex justify-center">
+    <Pagination
+      total={data.total}
+      page={data.page}
+      pages={data.pages}
+      onchange={changePage}
+    />
+  </div>
 </div>

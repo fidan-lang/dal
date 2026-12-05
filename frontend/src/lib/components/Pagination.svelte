@@ -19,7 +19,7 @@
     });
 </script>
 
-{#if pages > 1}
+{#if pages > 1 || page > 1}
     <nav class="flex items-center gap-1" aria-label="Pagination">
         <button
             onclick={() => onchange(page - 1)}

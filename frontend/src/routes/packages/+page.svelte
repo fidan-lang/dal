@@ -45,24 +45,28 @@
                 <PackageCard {pkg} />
             {/each}
         </div>
-        <div class="flex justify-center">
-            <Pagination
-                total={data.total}
-                page={data.page}
-                pages={data.pages}
-                onchange={changePage}
-            />
-        </div>
     {:else}
         <div class="text-center py-20 text-[var(--color-text-muted)]">
-            <p class="text-lg">No packages yet.</p>
-            <p class="text-sm mt-2">
-                Be the first to <a
-                    href="/register"
-                    class="text-[var(--color-primary)] hover:underline"
-                    >publish</a
-                >!
+            <p class="text-lg">
+                {data.total > 0 ? "No packages on this page." : "No packages yet."}
             </p>
+            {#if data.total === 0}
+                <p class="text-sm mt-2">
+                    Be the first to <a
+                        href="/register"
+                        class="text-[var(--color-primary)] hover:underline"
+                        >publish</a
+                    >!
+                </p>
+            {/if}
         </div>
     {/if}
+    <div class="flex justify-center">
+        <Pagination
+            total={data.total}
+            page={data.page}
+            pages={data.pages}
+            onchange={changePage}
+        />
+    </div>
 </div>
