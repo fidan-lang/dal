@@ -83,6 +83,10 @@ jobs:
         working-directory: frontend
         run: npm run check:markdown
 
+      - name: Pagination navigation regression
+        working-directory: frontend
+        run: npm run check:pagination
+
       - name: Frontend lint
         working-directory: frontend
         run: npm run lint

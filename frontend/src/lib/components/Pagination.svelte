@@ -19,7 +19,7 @@
     });
 </script>
 
-{#if pages > 1}
+{#if pages > 1 || page > 1}
     <nav class="flex items-center gap-1" aria-label="Pagination">
         <button
             onclick={() => onchange(page - 1)}
@@ -49,7 +49,7 @@
 
         <button
             onclick={() => onchange(page + 1)}
-            disabled={page === pages}
+            disabled={page >= pages}
             class="px-3 py-1.5 text-sm rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             aria-label="Next page"
         >
