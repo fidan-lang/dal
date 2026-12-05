@@ -2,7 +2,7 @@
   "name": "dal-frontend",
   "version": "1.0.0",
   "author": {
-    "name": "Kaan G\u00f6n\u00fcldinc",
+    "name": "Kaan Gönüldinc",
     "email": "contact@appsolves.dev",
     "url": "https://appsolves.dev"
   },
@@ -26,7 +26,8 @@
     "e2e:headed": "npx playwright test --headed",
     "e2e:serve": "vite preview --host 127.0.0.1 --port 4174 --strictPort",
     "e2e:safety": "node e2e/check-endpoints.mjs",
-    "check:markdown": "node e2e/check-markdown.mjs"
+    "check:markdown": "node e2e/check-markdown.mjs",
+    "check:pagination": "node e2e/check-pagination.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261018.1",
