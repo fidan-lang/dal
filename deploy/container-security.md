@@ -17,11 +17,13 @@ Set `FIDAN_BIN` to the complete published Fidan 1.1.0 installation and set
 `DAL_SERVER_IMAGE`/`DAL_WORKER_IMAGE` to the local image tags. The latter gate tests
 anonymous concurrent package installs, streamed-download admission/abort/deadline
 behavior, read-only/non-root execution, 512 MiB/one-CPU limits, database restore,
-real health probes and graceful termination. Worker health expires without
-successful SQS and PostgreSQL progress; it is not merely a PID check. A Docker
-unhealthy status alone does not restart a container; alert/response policy must be
-configured by the operator. It does not prove Mailjet delivery or maintenance-task
-health. Allow the existing 180-second worker stop grace in production.
+real health probes and graceful termination. Worker liveness expires without
+successful SQS polls or lease renewals. The worker verifies its PostgreSQL
+connection and runtime role at startup. The API's `/readyz` checks database
+readiness. A Docker unhealthy status alone does not restart a container;
+alert/response policy must be configured by the operator. It does not prove
+Mailjet delivery or maintenance-task health. Allow the existing 180-second
+worker stop grace in production.
 
 Generate current evidence (all output is local and ignored):
 

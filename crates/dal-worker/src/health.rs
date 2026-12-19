@@ -1,12 +1,12 @@
-//! Local worker health reflects successful queue/DB progress, not merely a PID.
+//! Local worker liveness reflects successful queue polls and lease renewals.
 use anyhow::{Context, Result, ensure};
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 // Allows a long poll and two lease-renewal intervals; stalled dependencies expire.
 const MAX_PROGRESS_AGE: Duration = Duration::from_secs(150);
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     std::env::var_os("DAL_WORKER_HEALTH_FILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("dal-worker-health"))
@@ -34,8 +34,7 @@ pub fn check() -> Result<()> {
     );
     Ok(())
 }
-pub fn record() -> Result<()> {
-    let file = path();
+pub fn record(file: &Path) -> Result<()> {
     let pending = file.with_extension("pending");
     std::fs::write(&pending, now()?.to_string())?;
     std::fs::rename(pending, file)?;
