@@ -1,6 +1,6 @@
 version: 1
 bot:
-  trigger: "@CBReview1177164096"
+  trigger: "@codexbot"
   aliases: []
 authorization:
   whitelist: AppSolves
