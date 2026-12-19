@@ -19,6 +19,18 @@ pub struct MailjetClient {
 }
 
 impl MailjetClient {
+    #[cfg(test)]
+    pub(crate) fn for_test(base_url: String) -> Self {
+        Self {
+            http: Client::new(),
+            api_key: "test".into(),
+            secret_key: "test".into(),
+            from_email: "test@example.test".into(),
+            from_name: "Test".into(),
+            base_url,
+        }
+    }
+
     pub fn from_env() -> anyhow::Result<Self> {
         Ok(Self {
             http: Client::builder()
@@ -106,14 +118,7 @@ mod tests {
             let _ = socket.read(&mut buffer).await.unwrap();
             socket.write_all(b"HTTP/1.1 503 Unavailable\r\nContent-Length: 21\r\nConnection: close\r\n\r\nprivate-provider-data").await.unwrap();
         });
-        let mail = MailjetClient {
-            http: Client::new(),
-            api_key: "test".into(),
-            secret_key: "test".into(),
-            from_email: "test@example.test".into(),
-            from_name: "Test".into(),
-            base_url: format!("http://{addr}"),
-        };
+        let mail = MailjetClient::for_test(format!("http://{addr}"));
         let db = dal_db::PgPool::connect_lazy("postgres://dal_test:test@127.0.0.1:5433/dal_test")
             .unwrap();
         let result=crate::jobs::dispatch(&json!({"kind":"publish_notify","package":"demo","version":"1.0.0","owners":[{"email":"test@example.test","username":"test"}]}),&db,&mail).await;

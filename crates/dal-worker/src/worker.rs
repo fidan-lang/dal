@@ -1,5 +1,6 @@
 use crate::{email::MailjetClient, jobs};
 use dal_db::PgPool;
+use std::path::Path;
 use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{error, warn};
@@ -10,6 +11,7 @@ pub async fn run(
     queue_url: String,
     db: PgPool,
     mail: MailjetClient,
+    progress_file: &Path,
     mut shutdown: watch::Receiver<bool>,
 ) -> anyhow::Result<()> {
     loop {
@@ -41,7 +43,7 @@ pub async fn run(
             }
         };
 
-        record_progress(&db).await;
+        record_progress(progress_file);
         let messages = resp.messages();
         if messages.is_empty() {
             continue;
@@ -53,8 +55,16 @@ pub async fn run(
 
             match serde_json::from_str::<serde_json::Value>(body) {
                 Ok(payload) => {
-                    match dispatch_with_lease(&sqs, &queue_url, &receipt, &payload, &db, &mail)
-                        .await
+                    match dispatch_with_lease(
+                        &sqs,
+                        &queue_url,
+                        &receipt,
+                        &payload,
+                        &db,
+                        &mail,
+                        progress_file,
+                    )
+                    .await
                     {
                         Ok(()) => {
                             // Delete the message — job succeeded
@@ -102,6 +112,7 @@ async fn dispatch_with_lease(
     payload: &serde_json::Value,
     db: &PgPool,
     mail: &MailjetClient,
+    progress_file: &Path,
 ) -> anyhow::Result<()> {
     let job = jobs::dispatch(payload, db, mail);
     tokio::pin!(job);
@@ -113,21 +124,93 @@ async fn dispatch_with_lease(
             _ = interval.tick() => {
                 sqs.change_message_visibility().queue_url(queue).receipt_handle(receipt)
                     .visibility_timeout(120).send().await.map_err(|_|anyhow::anyhow!("queue lease renewal failed"))?;
-                record_progress(db).await;
+                record_progress(progress_file);
             }
         }
     }
 }
 
-async fn record_progress(db: &PgPool) {
-    if matches!(
-        tokio::time::timeout(Duration::from_secs(3), sqlx::query("SELECT 1").execute(db)).await,
-        Ok(Ok(_))
-    ) {
-        if crate::health::record().is_err() {
-            warn!("worker progress record could not be written");
-        }
-    } else {
-        warn!("worker database health probe failed");
+fn record_progress(file: &Path) {
+    if let Err(error) = crate::health::record(file) {
+        warn!(%error, "worker progress record could not be written");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aws_sdk_sqs::config::{Credentials, Region};
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+    };
+
+    #[tokio::test]
+    async fn empty_poll_records_progress_with_a_closed_database_pool() -> anyhow::Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let endpoint = format!("http://{}", listener.local_addr()?);
+        let sqs = aws_sdk_sqs::Client::from_conf(
+            aws_sdk_sqs::Config::builder()
+                .behavior_version_latest()
+                .region(Region::new("eu-central-1"))
+                .endpoint_url(&endpoint)
+                .credentials_provider(Credentials::new("test", "test", None, None, "test"))
+                .build(),
+        );
+        let db = PgPool::connect_lazy("postgres://test:test@127.0.0.1/test")?;
+        db.close().await;
+        let mail = MailjetClient::for_test(endpoint.clone());
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let directory = std::env::temp_dir().join(format!("dal-worker-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&directory)?;
+        let progress_file = directory.join("health");
+
+        let result = tokio::time::timeout(Duration::from_secs(10), async {
+            let serve_poll = async {
+                let (mut socket, _) = listener.accept().await?;
+                let mut reader = BufReader::new(&mut socket);
+                let mut content_length = 0;
+                loop {
+                    let mut line = String::new();
+                    anyhow::ensure!(reader.read_line(&mut line).await? > 0, "incomplete request");
+                    if line == "\r\n" {
+                        break;
+                    }
+                    if let Some((name, value)) = line.split_once(':')
+                        && name.eq_ignore_ascii_case("content-length")
+                    {
+                        content_length = value.trim().parse()?;
+                    }
+                }
+                let mut body = vec![0; content_length];
+                reader.read_exact(&mut body).await?;
+                socket
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-amz-json-1.0\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                    .await?;
+                drop(socket);
+
+                // Starting the next receive proves the previous response was handled.
+                let (_pending_poll, _) = listener.accept().await?;
+                shutdown_tx.send(true)?;
+                Ok::<_, anyhow::Error>(())
+            };
+            tokio::try_join!(
+                run(
+                    sqs,
+                    format!("{endpoint}/000000000000/jobs"),
+                    db,
+                    mail,
+                    &progress_file,
+                    shutdown_rx,
+                ),
+                serve_poll,
+            )?;
+            let timestamp = std::fs::read_to_string(&progress_file)?.parse::<u64>()?;
+            anyhow::ensure!(timestamp > 0, "empty poll did not record worker progress");
+            Ok::<_, anyhow::Error>(())
+        })
+        .await;
+        std::fs::remove_dir_all(directory)?;
+        result?
     }
 }

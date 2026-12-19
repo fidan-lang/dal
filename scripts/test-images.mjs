@@ -247,7 +247,7 @@ try {
         assert.equal(JSON.parse(docker(["inspect", name]))[0].State.Running, true);
         await new Promise(resolve => setTimeout(resolve, 500));
       }
-      assert(healthy, "worker must make successful queue and database progress");
+      assert(healthy, "worker must make successful queue progress");
       // An alternate stale record must fail even while the real process is alive.
       docker(["exec", name, "sh", "-c", "printf 1 > /tmp/stale-worker-health"]);
       assert.notEqual(spawnSync("docker", ["exec", "--env", "DAL_WORKER_HEALTH_FILE=/tmp/stale-worker-health",

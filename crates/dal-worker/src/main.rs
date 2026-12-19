@@ -84,7 +84,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     info!("Dal worker starting — polling {queue_url}");
-    let result = worker::run(sqs, queue_url, db, mailjet, shutdown_rx).await;
+    let result = worker::run(sqs, queue_url, db, mailjet, &health::path(), shutdown_rx).await;
     health::reset().context("clear worker health")?;
     result
 }
